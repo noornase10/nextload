@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NextLoad Score</title>
+<meta name="claude:search" content="NextLoad Score: a simple calculator for an Amazon Relay acceptance score. Type in the tendered loads, blocks and contracts for the 6-week trailing window and the rejections by timing for each, and it projects the overall score, then ranks which rejections cost the most points, with percentages. Set a target score and it shows how many more of each kind of rejection you can afford, and what one more would do to the score. A drop-now-or-wait box takes a load, block or contract and its start time, and shows what dropping it costs now and how long until it costs more. A which-one-hurts-less box compares two bookings and says which to drop to lose fewer points. A tab bar at the bottom jumps between the score, say no, drop or wait, which one, and my numbers sections, so there is no long scrolling. A slim score strip stays pinned at the top of every other section. The score turns green, yellow or red depending on how close it is to the target. Quick buttons log a rejection the moment it happens, with undo. It also shows the Amazon letter grade (A+ to F) for the score in front of the score, the way the Relay scorecard shows it. The screen switches itself to a dark night mode with bigger numbers from 7 PM to 7 AM. The numbers typed in are kept for next time. Bold black-and-red style with one big score number. Also called a scorecard projector.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0e0e0e,#f2f2f2);--red:light-dark(#e4002b,#ff3b5c);--grey:light-dark(#666,#9a9a9a);--line:light-dark(#ddd,#2c2c2c);--field:light-dark(#f4f4f4,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+input,button{font:inherit;color:inherit}
+main p.what{color:var(--ink);font-size:16px;margin:4px 0 12px;line-height:1.45}
+main p.what b{color:var(--red)}
+main{padding-bottom:110px}
+:root.night body{font-size:19px}
+:root.night .big{font-size:clamp(88px,26vw,140px)}
+:root.night .mini b{font-size:50px}
+:root.night .tabs button{font-size:16px}
+.off{display:none!important}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{background:none;border:0;color:var(--bg);font-weight:700;font-size:14px;line-height:1.15;padding:10px 4px;min-height:60px;cursor:pointer}
+.tabs button[aria-current=page]{background:var(--red);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.brand{font-stretch:125%;font-weight:800;font-size:22px;padding:4px 0 10px;display:flex;align-items:center;gap:10px}
+.brand button{margin-left:auto;border:2px solid var(--ink);background:none;padding:6px 12px;min-height:44px;font-weight:700;font-size:15px;font-stretch:100%;cursor:pointer}
+.brand i{width:30px;height:30px;background:var(--red);color:#fff;display:grid;place-items:center;font-style:normal;font-size:18px}
+</style>
+<div class="brand"><i aria-hidden="true">N</i>NextLoad Score<button type="button" id="thBtn" aria-label="Day or night screen">Auto</button></div>
+<style>
+.mini[data-s=g],.stat[data-s=g]{background:#157a34;color:#fff}
+.mini[data-s=y],.stat[data-s=y]{background:#f5c331;color:#0e0e0e}
+.mini[data-s=r],.stat[data-s=r]{background:#e4002b;color:#fff}
+.mini[data-s] b,.mini[data-s] span{color:inherit}
+.gr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .3em;margin:10px 0 2px}
+.gr b,.gr .big{font-size:clamp(56px,16vw,110px);margin:0}
+.gr b{font-stretch:112%;font-weight:800;line-height:.95;color:var(--ink)}
+.gr b:empty{display:none}
+:root.night .gr b,:root.night .gr .big{font-size:clamp(62px,17vw,124px)}
+.mini .mg{color:inherit}
+.mini .mg:empty{display:none}
+.stat{display:inline-block;margin:8px 0 4px;padding:6px 12px;font-weight:800;font-size:17px}
+.stat:empty{display:none}
+.big[data-s=g]{color:light-dark(#157a34,#3ccf6a)}
+.big[data-s=y]{color:light-dark(#b37a00,#f5c331)}
+.mini{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:3px solid var(--ink);padding:10px 12px;display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.mini strong{font-size:16px}
+.mini b{font-size:40px;color:var(--red);font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.mini span{color:var(--grey);font-size:14px}
+</style>
+<div class="mini" id="mini" data-not="score"><strong>Your score</strong><b id="miniN">–</b><b id="miniG" class="mg"></b><strong id="miniS"></strong><span id="miniP"></span></div>
+<style>
+.top{border-top:8px solid var(--ink);padding-top:14px}
+h1{font-size:28px}
+.big{font-stretch:112%;font-weight:800;font-size:clamp(72px,22vw,120px);line-height:.95;color:var(--red);margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.cap{color:var(--grey);margin:0}
+</style>
+<section class="top" data-v="score">
+  <h1>Your score</h1>
+  <p class="what"><b>What it means:</b> your Relay acceptance score. Green = safe, yellow = close to your target, red = under it.</p>
+  <div class="gr"><b id="grade"></b><div class="big" id="overall">–</div></div>
+  <p class="stat" id="stat"></p>
+  <p class="cap" id="parts">&nbsp;</p>
+</section>
+<section class="up" id="upBox" data-v="score" hidden>
+  <button type="button" class="upbtn" id="upBtn">📷 Upload photos</button>
+  <input type="file" id="upFile" accept="image/*" multiple hidden>
+  <div class="thumbs" id="thumbs"></div>
+  <p id="upMsg" aria-live="polite"></p>
+  <div style="display:none">
+    <h2 style="font-size:20px;margin-bottom:4px">Faster: paste the text</h2>
+    <p>Open your scorecard screenshot in Photos, press and hold on the text, tap <b>Select All</b>, then <b>Copy</b>. Paste it here and the boxes fill in right away. Do it once for each screenshot.</p>
+    <textarea id="pasteBox" rows="4" placeholder="Paste here" style="width:100%;font-size:16px;padding:10px;border:0;border-bottom:3px solid var(--ink);background:var(--field)"></textarea>
+    <button type="button" class="upbtn" id="pasteBtn" style="margin-top:8px">Fill in from pasted text</button>
+  </div>
+  <details id="ocrRaw" hidden style="display:none" style="margin-top:8px;font-size:14px"><summary>What it read</summary><pre id="ocrTxt" style="white-space:pre-wrap;font-size:13px"></pre></details>
+</section>
+
+<style>
+.rj{margin-top:24px;border:3px solid var(--ink);padding:14px}
+.rj h2{font-size:22px;margin-bottom:4px}
+.rjg{margin-top:12px}
+.rjg h3{font-size:17px;margin:0 0 6px}
+.rjb{display:flex;flex-wrap:wrap;gap:8px}
+.rjb button,.rjU{border:2px solid var(--ink);background:var(--field);padding:10px 14px;min-height:48px;font-weight:700;font-size:16px;cursor:pointer}
+.rjb button small{color:var(--grey);font-weight:600}
+.rjb button:active{background:var(--red);color:#fff}
+#rjMsg{margin:12px 0 0;font-weight:700}
+#rjMsg:empty{display:none}
+.rjU{margin-top:10px;background:none}
+</style>
+<section class="rj" data-v="score">
+  <h2>I just rejected one</h2>
+  <p class="what"><b>What it means:</b> tap what you just turned down. Your score updates right away.</p>
+  <div id="rjBox"></div>
+  <p id="rjMsg" aria-live="polite"></p>
+  <button type="button" class="rjU" id="rjUndo" hidden>Undo last tap</button>
+</section>
+
+<style>
+.can{margin-top:24px;border:3px solid var(--red);padding:14px}
+.can h2{font-size:22px;margin-bottom:4px}
+.can>p{color:var(--grey);margin:0 0 10px;font-size:15px}
+.tgt{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-weight:700}
+.tgt label{margin:0;font-size:17px}
+.tgt input{width:110px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.crow .nm{font-weight:700}
+.crow .nm small{color:var(--grey);font-weight:600}
+.crow .ef{color:var(--grey);font-size:14px}
+.crow b{font-size:28px;color:var(--red);font-stretch:112%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.crow b small{font-size:14px;color:var(--grey);font-weight:600}
+.can .note{font-size:14px;margin:10px 0 0}
+</style>
+<section class="can" data-v="no">
+  <h2>How many can I still say no to?</h2>
+  <p class="what"><b>What it means:</b> how many more you can turn down and still stay above your target.</p>
+  <div class="tgt"><label for="tgt">Stay above</label><input type="number" id="tgt" min="0" max="100" step="0.5" inputmode="decimal" value="90"><span>%</span></div>
+  <p id="canTxt">&nbsp;</p>
+  <div id="canList"></div>
+  <p class="note">Counts new offers you turn down. Cancelling something you already accepted costs a little more.</p>
+</section>
+
+<style>
+.tm{margin-top:24px;border:3px solid var(--ink);padding:14px}
+.tm h2{font-size:22px;margin-bottom:4px}
+.tm>p{color:var(--grey);margin:0 0 10px;font-size:15px}
+.tmg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
+select{width:100%;font:inherit;font-size:20px;padding:10px 12px;min-height:52px;border:0;border-bottom:3px solid var(--ink);background:var(--field);color:var(--ink)}
+.now,.nxt{margin-top:12px;padding:12px;background:var(--field)}
+.now b,.nxt b{display:block;font-size:26px;font-stretch:112%;line-height:1.15;margin:2px 0}
+.nxt{border-left:6px solid var(--red)}
+.nxt b{color:var(--red)}
+.now span,.nxt span{display:block;color:var(--grey);font-size:15px}
+.tm .note{font-size:14px;color:var(--grey);margin:10px 0 0}
+@media(max-width:420px){.tmg{grid-template-columns:1fr}}
+</style>
+<section class="tm" data-v="wait">
+  <h2>Drop it now or wait?</h2>
+  <p class="what"><b>What it means:</b> pick what it is and when it starts. See what dropping it costs now, and when it gets worse.</p>
+  <div class="tmg">
+    <div><label for="tmType">What</label><select id="tmType"><option value="0">Load</option><option value="1" selected>Block</option><option value="2">Contract</option></select></div>
+    <div><label for="tmStart">Starts</label><input type="datetime-local" id="tmStart"></div>
+  </div>
+  <div id="tmOut"></div>
+  <p class="note">Costs are for cancelling something already on your board, using the numbers in My numbers. It updates by itself every minute.</p>
+</section>
+
+<style>
+.pk{margin-top:24px;border:3px solid var(--ink);padding:14px}
+.pk h2{font-size:22px;margin-bottom:4px}
+.pk>p{color:var(--grey);margin:0 0 10px;font-size:15px}
+.pkg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pkc h3{font-size:18px;margin:0 0 6px}
+.pkc label{margin-top:8px}
+.pkr{margin-top:12px;padding:14px;background:var(--red);color:#fff}
+.pkr b{display:block;font-size:30px;font-stretch:112%;line-height:1.1;margin:2px 0}
+.pkr span{display:block;font-size:15px}
+.pkm{margin-top:12px;padding:12px;background:var(--field);color:var(--grey);font-size:15px}
+@media(max-width:420px){.pkg{grid-template-columns:1fr}}
+</style>
+<section class="pk" data-v="pick">
+  <h2>Which one hurts less?</h2>
+  <p class="what"><b>What it means:</b> double booked? Put in both. It tells you which one to drop.</p>
+  <div class="pkg">
+    <div class="pkc"><h3>Option A</h3><label for="pkTa">What</label><select id="pkTa"><option value="0">Load</option><option value="1" selected>Block</option><option value="2">Contract</option></select><label for="pkSa">Starts</label><input type="datetime-local" id="pkSa"></div>
+    <div class="pkc"><h3>Option B</h3><label for="pkTb">What</label><select id="pkTb"><option value="0">Load</option><option value="1">Block</option><option value="2" selected>Contract</option></select><label for="pkSb">Starts</label><input type="datetime-local" id="pkSb"></div>
+  </div>
+  <div id="pkOut"></div>
+</section>
+
+<style>
+.up{margin-top:24px}
+.up h2{font-size:22px;margin-bottom:4px}
+.up p{color:var(--grey);margin:0 0 12px;font-size:15px}
+.upbtn{display:block;width:100%;background:var(--red);color:#fff;border:0;padding:16px;min-height:60px;font-weight:800;font-size:20px;font-stretch:112%;cursor:pointer}
+.upbtn:disabled{opacity:.6;cursor:wait}
+#upMsg{margin:10px 0 0;color:var(--ink);font-size:15px}
+#upMsg.err{color:var(--red)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.thumbs img{width:56px;height:56px;object-fit:cover;border:2px solid var(--line)}
+</style>
+
+
+<style>
+.step{margin-top:28px;border-top:3px solid var(--ink);padding-top:12px}
+.step h2{font-size:22px;margin-bottom:4px}
+.step p{color:var(--grey);margin:0 0 10px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:block;font-weight:700;font-size:15px;margin-bottom:4px}
+label small{font-weight:400;color:var(--grey)}
+input{width:100%;font-size:22px;padding:10px 12px;min-height:52px;border:0;border-bottom:3px solid var(--ink);background:var(--field);font-variant-numeric:tabular-nums}
+input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:420px){.grid{grid-template-columns:1fr}}
+</style>
+<section class="up" data-v="nums"><button type="button" class="upbtn" id="upBtn2">📷 Upload photos</button></section>
+<section class="step" data-v="nums">
+  <h2>1. Tendered (last 6 weeks)</h2>
+  <p class="what"><b>What it means:</b> from your scorecard, last 6 weeks.</p>
+  <div class="grid">
+    <div><label for="lT">Loads</label><input type="number" id="lT" min="0" inputmode="numeric" value=""></div>
+    <div><label for="bT">Blocks</label><input type="number" id="bT" min="0" inputmode="numeric" value=""></div>
+    <div><label for="cT">Contracts</label><input type="number" id="cT" min="0" inputmode="numeric" value=""></div>
+  </div>
+</section>
+
+<style>
+.grp{margin-top:18px}
+.grp h3{font-size:18px;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+.grp h3 span{font-weight:600;color:var(--grey);font-size:15px}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.tiers label{font-size:14px}
+</style>
+<section class="step" data-v="nums">
+  <h2>2. Rejections by timing</h2>
+  <p class="what"><b>What it means:</b> from the Rejected tabs. Closer to the start counts more.</p>
+  <div id="groups"></div>
+</section>
+
+<style>
+.clear{margin-top:24px;border:2px solid var(--ink);background:none;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer}
+.foot{color:var(--grey);font-size:14px;margin-top:14px}
+</style>
+<button type="button" class="clear" id="clear" data-v="nums">Clear all</button>
+<p class="foot" data-v="nums">Score = 70% loads + 20% blocks + 10% contracts. Each part = (tendered − X) ÷ tendered. Whatever you type is kept on this phone or computer, so it's still there next time you open it.</p>
+
+<style>
+.hurt{margin-top:28px;border-top:8px solid var(--red);padding-top:12px}
+.hurt h2{font-size:22px;margin-bottom:4px}
+.hurt>p{color:var(--grey);margin:0 0 12px;font-size:15px}
+.row{padding:10px 0;border-bottom:1px solid var(--line)}
+.row .t{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.row .t b{color:var(--red);font-size:22px;font-variant-numeric:tabular-nums;font-stretch:112%}
+.bar{height:10px;background:var(--field);margin:6px 0 4px}
+.bar i{display:block;height:100%;background:var(--red)}
+.row .s{color:var(--grey);font-size:14px}
+.row:first-of-type .t span{color:var(--red)}
+</style>
+<section class="hurt" data-v="score">
+  <h2>What's hurting your score most</h2>
+  <p class="what"><b>What it means:</b> where your lost points come from, biggest first.</p>
+  <p id="lostTxt">&nbsp;</p>
+  <div id="hurtList"></div>
+</section>
+<style>
+.fw{margin-top:28px;border-top:8px solid var(--ink);padding-top:12px}
+.fw h2{font-size:22px;margin-bottom:4px}
+.fw>p{color:var(--grey);margin:0 0 12px;font-size:15px}
+.fwbig{font-size:56px;font-weight:800;font-stretch:112%;line-height:1;margin:14px 0 4px;font-variant-numeric:tabular-nums}
+#fwOut .s{color:var(--grey);font-size:15px}
+</style>
+<section class="fw" data-v="score" style="display:none">
+  <h2>Finish the week</h2>
+  <p class="what"><b>What it means:</b> where next week's score lands if you run everything you have booked, with no new rejections. Upload the <b>Preview score</b> screenshot (it works from the same upload button), then type what's still booked.</p>
+  <p id="fwPrev" style="font-weight:700">No preview uploaded yet.</p>
+  <div class="grid">
+    <div><label for="fwL">Loads still booked</label><input type="number" id="fwL" min="0" inputmode="numeric" value="0"></div>
+    <div><label for="fwB">Blocks still booked</label><input type="number" id="fwB" min="0" inputmode="numeric" value="0"></div>
+    <div><label for="fwC">New contracts</label><input type="number" id="fwC" min="0" inputmode="numeric" value="0"></div>
+  </div>
+  <button type="button" class="upbtn" id="fwUp" style="margin-top:12px">📷 Upload preview screenshot</button>
+  <div id="fwOut"></div>
+</section>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const parts=[
+ ['l','Loads',.7,[['l8','After start',8,''],['l6','0–3 hours',6,''],['l4','3–6 hours',4,''],['l1','6+ hours',1,'']]],
+ ['b','Blocks',.2,[['b4','Less than 24 hrs',4,''],['b1','24+ hours',1,'']]],
+ ['c','Contracts',.1,[['c4','After start',4,''],['c2','0–3 weeks',2,''],['c1','3+ weeks',1,'']]]
+];
+$('groups').innerHTML=parts.map(([k,name,,t])=>`<div class="grp"><h3>${name}<span id="${k}X"></span></h3><div class="tiers">${
+  t.map(([id,l,m,v])=>`<div><label for="${id}">${l} · ${m}x</label><input type="number" id="${id}" min="0" inputmode="numeric" value="${v}"></div>`).join('')}</div></div>`).join('');
+const n=id=>Math.max(0,parseFloat($(id).value)||0);
+function calc(){
+  let tot=0,txt=[],any=false;
+  for(const [k,name,w,t] of parts){
+    const T=n(k+'T'),X=t.reduce((a,[id,,m])=>a+m*n(id),0);
+    $(k+'X').textContent=X+' X';
+    let r=100;
+    if(T){any=true;r=Math.max(0,(T-X)/T*100)}
+    tot+=r*w;
+    txt.push(`${name} ${T?r.toFixed(1)+'%':'—'}`);
+  }
+  if(!any)txt.splice(0,3,'Tap Upload photos to start.');
+  $('overall').textContent=any?tot.toFixed(1)+'%':'–';
+  $('parts').textContent=txt.join(' · ');
+  $('miniN').textContent=$('overall').textContent;$('miniP').textContent=txt.join(' · ');
+  {const tg=parseFloat($('tgt').value),target=Number.isFinite(tg)?tg:90,room=tot-target,s=!any?'':room<0?'r':room<2?'y':'g';
+   const head={g:'Plenty of room',y:'Getting close',r:'Under target'}[s]||'';
+   const tail={g:` — ${room.toFixed(1)} points above ${target}%`,y:` — only ${room.toFixed(1)} points above ${target}%`,r:` — ${(-room).toFixed(1)} points below ${target}%`}[s]||'';
+   for(const id of ['mini','overall','stat'])$(id).dataset.s=s;
+   $('stat').textContent=head+tail;$('miniS').textContent=head;}
+  {const G=[[99.9,'A+'],[98,'A'],[95,'B+'],[90,'B'],[80,'C+'],[70,'C'],[60,'D+'],[50,'D'],[0,'F']];
+   const g=any?G.find(([c])=>tot>=c)[1]:'';$('grade').textContent=g;$('miniG').textContent=g;}
+  can();
+  timing();
+  pick();
+  const rows=[];
+  for(const [k,name,w,t] of parts){
+    const T=n(k+'T');if(!T)continue;
+    const X=t.reduce((a,[id,,m])=>a+m*n(id),0);if(!X)continue;
+    const lost=w*Math.min(X,T)/T*100;
+    for(const [id,l,m] of t){const c=n(id);if(!c)continue;
+      rows.push({name:name+' · '+l,c,pts:lost*m*c/X,each:X<T?w*m/T*100:0});}
+  }
+  rows.sort((a,b)=>b.pts-a.pts);
+  const sum=rows.reduce((a,r)=>a+r.pts,0);
+  if(!sum){$('lostTxt').textContent='No rejections — nothing is pulling your score down.';$('hurtList').innerHTML='';return}
+  $('lostTxt').textContent=`You're losing ${sum.toFixed(1)} points in total. Here's where they go, biggest first.`;
+  $('hurtList').innerHTML=rows.map(r=>{const p=r.pts/sum*100;return `<div class="row"><div class="t"><span>${r.name}</span><b>${p.toFixed(0)}%</b></div><div class="bar"><i style="width:${p.toFixed(1)}%"></i></div><div class="s">${r.c} rejected · costing ${r.pts.toFixed(2)} points${r.each?` · each one = ${r.each.toFixed(2)} pts`:''}</div></div>`}).join('');
+}
+function can(){
+  const tg=parseFloat($('tgt').value),target=Number.isFinite(tg)?tg:90;
+  const st=parts.map(([k,,w,t])=>({w,T:n(k+'T'),X:t.reduce((a,[id,,m])=>a+m*n(id),0)}));
+  const score=s=>s.reduce((a,p)=>a+p.w*(p.T?Math.max(0,(p.T-p.X)/p.T*100):100),0);
+  if(!st.some(p=>p.T)){$('canTxt').textContent='Type in your tendered numbers in My numbers first.';$('canList').innerHTML='';return}
+  const now=score(st);
+  $('canTxt').textContent=now<target?`You're at ${now.toFixed(1)}%, already under ${target}%. Every rejection pushes it lower.`:`You're at ${now.toFixed(1)}%, so you have ${(now-target).toFixed(1)} points of room above ${target}%.`;
+  const rows=[];
+  parts.forEach((p,i)=>p[3].forEach(([id,l,m])=>{
+    const sim=c=>score(st.map((q,j)=>j===i?{...q,T:q.T+c,X:q.X+m*c}:q));
+    const one=sim(1);let c=0;
+    if(now>=target)while(c<999&&sim(c+1)>=target)c++;
+    rows.push(`<div class="crow"><div><div class="nm">${p[1]} · ${l} <small>${m}x</small></div><div class="ef">One more → ${one.toFixed(1)}% (−${(now-one).toFixed(2)})</div></div><b>${c>=999?'999+':c}<small> more</small></b></div>`);
+  }));
+  $('canList').innerHTML=rows.join('');
+}
+const TIERS=[[[6,1],[3,4],[0,6],[-Infinity,8]],[[24,1],[-Infinity,4]],[[504,1],[0,2],[-Infinity,4]]];
+const dur=ms=>{let m=Math.max(0,Math.round(ms/6e4)),d=Math.floor(m/1440);m-=d*1440;const h=Math.floor(m/60);m-=h*60;return [d&&d+' d',h&&h+' h',(m||(!d&&!h))&&m+' min'].filter(Boolean).join(' ')};
+const when=t=>new Date(t).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function timing(){
+  const out=$('tmOut'),i=+$('tmType').value,[k,name,w,tt]=parts[i];
+  const T=n(k+'T'),X=tt.reduce((a,[id,,m])=>a+m*n(id),0);
+  const st=new Date($('tmStart').value).getTime();
+  if(!T){out.innerHTML=`<div class="now"><span>Type in your tendered ${name.toLowerCase()} in My numbers first.</span></div>`;return}
+  if(!Number.isFinite(st)){out.innerHTML='<div class="now"><span>Pick when it starts.</span></div>';return}
+  const sc=parts.reduce((a,[kk,,ww,t2])=>{const TT=n(kk+'T'),XX=t2.reduce((s,[id,,mm])=>s+mm*n(id),0);return a+ww*(TT?Math.max(0,(TT-XX)/TT*100):100)},0);
+  const cost=m=>w*Math.min(m,Math.max(0,T-X))/T*100;
+  const now=Date.now(),h=(st-now)/36e5,tl=TIERS[i],ci=tl.findIndex(([mn])=>h>=mn),m=tl[ci][1],nx=tl[ci+1];
+  let html=`<div class="now"><span>Drop it now (${h<0?'already started':dur(st-now)+' before start'}) · ${m}x</span><b>−${cost(m).toFixed(2)} points</b><span>Score goes to ${(sc-cost(m)).toFixed(1)}%</span></div>`;
+  if(nx){const at=st-tl[ci][0]*36e5,c2=cost(nx[1]);
+    html+=`<div class="nxt"><span>Decide within ${dur(at-now)} — by ${when(at)}</span><b>After that: −${c2.toFixed(2)} points (${nx[1]}x)</b><span>${cost(m)?(c2/cost(m)).toFixed(0)+' times as much. ':''}Score would go to ${(sc-c2).toFixed(1)}%</span></div>`;}
+  else html+='<div class="nxt"><span>It\'s already at the most expensive level. Waiting won\'t make it worse.</span></div>';
+  out.innerHTML=html;
+}
+function dropCost(i,st){
+  const [k,,w,tt]=parts[i],T=n(k+'T');if(!T||!Number.isFinite(st))return null;
+  const X=tt.reduce((a,[id,,m])=>a+m*n(id),0),h=(st-Date.now())/36e5,tl=TIERS[i],m=tl[tl.findIndex(([mn])=>h>=mn)][1];
+  return {m,pts:w*Math.min(m,Math.max(0,T-X))/T*100};
+}
+function pick(){
+  const nm=['load','block','contract'],ta=+$('pkTa').value,tb=+$('pkTb').value;
+  const a=dropCost(ta,new Date($('pkSa').value).getTime()),b=dropCost(tb,new Date($('pkSb').value).getTime());
+  if(!a||!b){$('pkOut').innerHTML='<div class="pkm">Fill in both start times, and make sure your tendered numbers are typed in under My numbers.</div>';return}
+  if(Math.abs(a.pts-b.pts)<0.005){$('pkOut').innerHTML=`<div class="pkm">Both cost about the same right now: ${a.pts.toFixed(2)} points.</div>`;return}
+  const [lo,hi,L,H,tl,th]=a.pts<b.pts?[a,b,'A','B',ta,tb]:[b,a,'B','A',tb,ta];
+  $('pkOut').innerHTML=`<div class="pkr"><span>Drop option ${L} (the ${nm[tl]}, ${lo.m}x)</span><b>−${lo.pts.toFixed(2)} points</b><span>Option ${H} (the ${nm[th]}, ${hi.m}x) would cost ${hi.pts.toFixed(2)}. You save ${(hi.pts-lo.pts).toFixed(2)} points.</span></div>`;
+}
+const KEY='relay-score-v1';
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)document.querySelectorAll('input,select').forEach(i=>{if(i.id in s)i.value=s[i.id]})}catch(e){}
+const save=()=>{try{const o={};document.querySelectorAll('input,select').forEach(i=>o[i.id]=i.value);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+if(!$('tmStart').value){const d=new Date(Date.now()+30*36e5),p=x=>String(x).padStart(2,'0');$('tmStart').value=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
+{const loc=ms=>{const d=new Date(ms),p=x=>String(x).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
+if(!$('pkSa').value)$('pkSa').value=loc(Date.now()+30*36e5);if(!$('pkSb').value)$('pkSb').value=loc(Date.now()+10*864e5);}
+document.addEventListener('input',()=>{calc();save()});
+document.addEventListener('change',()=>{calc();save()});
+setInterval(()=>{timing();pick()},60000);
+$('clear').addEventListener('click',()=>{document.querySelectorAll('input:not(#tgt)').forEach(i=>i.value='');calc();save()});
+calc();
+
+{const lab={},undo=[];
+$('rjBox').innerHTML=parts.map(([k,name,,t])=>`<div class="rjg"><h3>${name}</h3><div class="rjb">${t.map(([id,l,m])=>(lab[id]=name.replace(/s$/,'')+' · '+l,`<button type="button" data-rj="${id}">${l} <small>${m}x</small></button>`)).reverse().join('')}</div></div>`).join('');
+$('rjBox').addEventListener('click',e=>{const b=e.target.closest('[data-rj]');if(!b)return;const id=b.dataset.rj,before=$('overall').textContent;$(id).value=n(id)+1;$(id[0]+'T').value=n(id[0]+'T')+1;calc();save();undo.push(id);$('rjUndo').hidden=false;$('rjMsg').textContent=`Added 1: ${lab[id]}. Score ${before} → ${$('overall').textContent}`});
+$('rjUndo').addEventListener('click',()=>{const id=undo.pop();if(!id)return;$(id).value=Math.max(0,n(id)-1);$(id[0]+'T').value=Math.max(0,n(id[0]+'T')-1);calc();save();$('rjUndo').hidden=!undo.length;$('rjMsg').textContent=`Took back: ${lab[id]}. Score is ${$('overall').textContent}`});}
+{const modes=['auto','day','night'];let mode='auto';try{mode=localStorage.getItem('relay-theme')||'auto'}catch(e){}
+if(!modes.includes(mode))mode='auto';
+const apply=()=>{const h=new Date().getHours(),night=mode==='night'||(mode==='auto'&&(h>=19||h<7)),r=document.documentElement;r.style.colorScheme=night?'dark':'light';r.classList.toggle('night',night);$('thBtn').textContent={auto:'Auto · '+(night?'night':'day'),day:'Day',night:'Night'}[mode]};
+$('thBtn').addEventListener('click',()=>{mode=modes[(modes.indexOf(mode)+1)%3];try{localStorage.setItem('relay-theme',mode)}catch(e){}apply()});
+apply();setInterval(apply,60000);}
+{const tabs=[['score','Score'],['no','Say no'],['wait','Drop or wait'],['pick','Which one'],['nums','My numbers']];
+$('tabs').innerHTML=tabs.map(([v,l])=>`<button type="button" data-t="${v}">${l}</button>`).join('');
+const show=v=>{document.querySelectorAll('[data-v]').forEach(e=>e.classList.toggle('off',e.dataset.v!==v));document.querySelectorAll('[data-not]').forEach(e=>e.classList.toggle('off',e.dataset.not===v));document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-current',b.dataset.t===v?'page':'false'));try{localStorage.setItem('relay-tab',v)}catch(e){}scrollTo(0,0)};
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)});
+let v0='score';try{v0=localStorage.getItem('relay-tab')||'score'}catch(e){}
+show(tabs.some(t=>t[0]===v0)?v0:'score');}
+
+// ---- photo upload: reads the screenshots ON THIS PHONE (no AI, no account) and fills the boxes ----
+const FIELDS={lT:'Loads tendered',bT:'Blocks tendered',cT:'Contracts tendered',l8:'Loads after start',l6:'Loads 0–3 hrs',l4:'Loads 3–6 hrs',l1:'Loads 6+ hrs',b4:'Blocks <24 hrs',b1:'Blocks 24+ hrs',c4:'Contracts after start',c2:'Contracts 0–3 wks',c1:'Contracts 3+ wks'};
+const msg=(t,err)=>{$('upMsg').textContent=t;$('upMsg').className=err?'err':''};
+const TV='5.1.1',CDN='https://cdn.jsdelivr.net/npm/';
+let ocrWorker=null;
+function loadScript(src){return new Promise((r,j)=>{if(window.Tesseract)return r();const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>j(new Error('script'));document.head.append(s)})}
+let langBytes=null;
+async function getWorker(){
+  if(ocrWorker)return ocrWorker;
+  if(!langBytes){
+    msg('Step 1 of 2: loading English (4 MB)…');
+    const res=await withTime(fetch('eng-data.txt'),30000,'step2');if(!res.ok)throw new Error('step2');
+    const total=5484000,rd=res.body&&res.body.getReader?res.body.getReader():null;let txt='';
+    if(rd){const dec=new TextDecoder();let got=0,last=Date.now();
+      for(;;){const {done,value}=await withTime(rd.read(),30000,'step2');if(done)break;got+=value.length;txt+=dec.decode(value,{stream:true});
+        if(Date.now()-last>300){msg('Step 1 of 2: loading English… '+Math.min(99,Math.round(got/total*100))+'%');last=Date.now()}}
+      txt+=dec.decode();}
+    else txt=await res.text();
+    const bin=atob(txt.trim());langBytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)langBytes[i]=bin.charCodeAt(i);
+  }
+  msg('Step 2 of 2: starting the reader…');
+  await new Promise(r=>setTimeout(r,50));
+  await withTime(loadScript2(CDN+'tesseract.js-core@'+TV+'/tesseract-core-lstm.wasm.js','TesseractCore'),45000,'step3a');
+  const M=await withTime(TesseractCore(),45000,'step3b');
+  try{M.FS.mkdir('/tessdata')}catch(e){}
+  M.FS.writeFile('/tessdata/eng.traineddata',langBytes);M.FS.writeFile('/eng.traineddata',langBytes);
+  const api=new M.TessBaseAPI();
+  let ok=-1;for(const dp of ['/tessdata','/tessdata/','/']){try{ok=api.Init(dp,'eng',1)}catch(e){ok=-1}if(ok===0)break}
+  if(ok!==0)throw new Error('step3c');
+  try{api.SetVariable('tessedit_pageseg_mode','6')}catch(e){}
+  try{api.SetPageSegMode(6)}catch(e){}
+  ocrWorker={recognize:async blob=>{
+    const bytes=new Uint8Array(await blob.arrayBuffer());let set=false;
+    try{M.FS.writeFile('/input',bytes);api.SetImageFile(1,0);set=true}catch(e){}
+    if(!set){const bm=await createImageBitmap(blob),c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const g=c.getContext('2d');g.drawImage(bm,0,0);
+      const d=g.getImageData(0,0,c.width,c.height).data,n=c.width*c.height,ptr=M._malloc(n);for(let i=0;i<n;i++)M.HEAPU8[ptr+i]=d[i*4];
+      api.SetImage(ptr,c.width,c.height,1,c.width);M._free&&setTimeout(()=>M._free(ptr),0)}
+    const text=api.GetUTF8Text();try{api.Clear()}catch(e){}
+    return {data:{text:String(text||'')}};
+  }};
+  return ocrWorker;
+}
+function loadScript2(src,glob){return new Promise((r,j)=>{if(window[glob])return r();const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>j(new Error('step3a'));document.head.append(s)})}
+function withTime(p,ms,tag){return Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error(tag)),ms))])}
+// make the screenshot easier to read: bigger, grey, dark text on light
+const prep=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{
+  const s=Math.min(2.5,2400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+  const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);const d=g.getImageData(0,0,c.width,c.height),p=d.data;let sum=0;
+  for(let i=0;i<p.length;i+=4){const y=.3*p[i]+.59*p[i+1]+.11*p[i+2];p[i]=p[i+1]=p[i+2]=y;sum+=y}
+  if(sum/(p.length/4)<110)for(let i=0;i<p.length;i+=4){p[i]=p[i+1]=p[i+2]=255-p[i]}
+  g.putImageData(d,0,0);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('bad image')),'image/png')};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};im.src=u});
+// find the numbers in the text the reader pulled out (matched to the real Relay scorecard layout)
+const norm=t=>t.replace(/[–—−]/g,'-').replace(/\s+/g,' ').trim();
+const digits=x=>+String(x).replace(/[^\d]/g,'');
+const TABS={l:[['l8',/after\s*start/],['l6',/0\s*-\s*3\s*h/],['l4',/3\s*-\s*6\s*h/],['l1',/6\s*\+\s*h/]],
+ b:[['b4',/less\s*than\s*2|(under|<)\s*24/],['b1',/24\s*\+\s*h/]],
+ c:[['c4',/after\s*start/],['c2',/0\s*-\s*3\s*w/],['c1',/3\s*\+\s*w/]]};
+const KW={load:'l',loads:'l',block:'b',blocks:'b',contract:'c',contracts:'c'};
+function parse(text){
+  const L=text.split('\n').map(norm).filter(Boolean),low=L.join('\n').toLowerCase(),out={},notes=[];
+  if(/preview\s+for\s+week|metric\s+preview/.test(low)){
+    const pv={week:(low.match(/preview\s+for\s+week\s+(\d+)/)||[])[1]||'',T:{},P:[],R:[]};
+    for(const m of low.matchAll(/tendered\s+(loads?|blocks?|contracts?)\s*[:\-]?\s*(\d[\d ,]*\d|\d)/g))pv.T[KW[m[1]]]=digits(m[2]);
+    for(const m of low.matchAll(/(\d{1,3}\.\d)\s*%\s+(\d+)\s*$/gm)){pv.P.push(+m[1]);pv.R.push(+m[2])}
+    return {out:{},notes:[],preview:pv};
+  }
+  // main scorecard: "Tendered loads 1576" (the reader sometimes splits it as "1 576")
+  for(const m of low.matchAll(/tendered\s+(loads?|blocks?|contracts?)\s*[:\-]?\s*(\d[\d ,]*\d|\d)/g))out[KW[m[1]]+'T']=digits(m[2]);
+  // a Rejected tab: "14 controllable rejections out of 116 blocks"
+  let tab=null,total=null;
+  const h=low.match(/(\d[\d,]*)\s+\w*\s*rejections?\s+out\s+of\s+(\d[\d ,]*\d|\d)\s+(loads?|blocks?|contracts?)/);
+  if(h){tab=KW[h[3]];total=digits(h[1]);out[tab+'T']=digits(h[2])}
+  if(!tab){const a=low.match(/%\s*(load|block|contract)\s+acceptance/);if(a)tab=KW[a[1]]}
+  if(!tab)return {out,notes};
+  const ids=TABS[tab],got={};
+  for(const ln of L){const lo=ln.toLowerCase();
+    for(const [id,re] of ids){if(id in got)continue;const m=lo.match(re);if(!m)continue;
+      if(/penalty/.test(lo)&&!/\d+\s*$/.test(lo))continue;
+      const tail=lo.slice(m.index+m[0].length).replace(/^[^\s]*\s?/,'');
+      const last=(tail.trim().split(/\s+/).pop()||'');
+      got[id]=/^\d+$/.test(last)?+last:/^[oO]$/.test(last)?0:null;break}}
+  const unknown=ids.filter(([id])=>got[id]==null).map(([id])=>id);
+  const known=ids.reduce((a,[id])=>a+(got[id]??0),0);
+  if(total!=null&&unknown.length===1)got[unknown[0]]=Math.max(0,total-known);
+  else if(unknown.length){unknown.forEach(id=>got[id]=0);notes.push(tab)}
+  ids.forEach(([id])=>out[id]=got[id]);
+  if(total!=null){const s=ids.reduce((a,[id])=>a+out[id],0);if(s!==total)notes.push(tab)}
+  return {out,notes};
+}
+
+// ---- finish the week: preview numbers + booked work ----
+let PV=null;try{PV=JSON.parse(localStorage.getItem('relay-preview')||'null')}catch(e){}
+function setPreview(pv){if(!pv||!pv.T||pv.P.length<3)return;PV=pv;try{localStorage.setItem('relay-preview',JSON.stringify(pv))}catch(e){}fw()}
+const r1=x=>Math.round(x*10)/10;
+function pvX(i){// weighted rejections in the preview window
+  const [k,,,t]=parts[i],T=PV.T[k],pct=PV.P[i],R=PV.R[i];
+  // start from today's breakdown, drop the oldest (mildest) ones that fell off
+  const c=t.map(([id,,m])=>({m,n:n(id)}));let drop=c.reduce((a,b)=>a+b.n,0)-R;
+  for(let j=c.length-1;j>=0&&drop>0;j--){const d=Math.min(drop,c[j].n);c[j].n-=d;drop-=d}
+  let X=c.reduce((a,b)=>a+b.m*b.n,0);
+  if(r1((T-X)/T*100)!==pct){let best=null;for(let x=R;x<=R*8;x++)if(r1((T-x)/T*100)===pct&&(best===null||Math.abs(x-X)<Math.abs(best-X)))best=x;if(best!==null)X=best}
+  return X;
+}
+function fw(){
+  if(!PV){$('fwPrev').textContent='No preview uploaded yet.';$('fwOut').innerHTML='';return}
+  const add=[n('fwL'),n('fwB'),n('fwC')],X=[0,1,2].map(pvX);
+  const sc=a=>parts.reduce((s,[k,,w],i)=>{const T=PV.T[k]+a[i];return s+w*(T?Math.max(0,(T-X[i])/T*100):100)},0);
+  const now=sc([0,0,0]),fin=sc(add);
+  $('fwPrev').textContent='Preview'+(PV.week?' for week '+PV.week:'')+': '+PV.T.l+' loads, '+PV.T.b+' blocks, '+PV.T.c+' contracts → '+now.toFixed(1)+'%';
+  const tg=parseFloat($('tgt').value),target=Number.isFinite(tg)?tg:90;
+  $('fwOut').innerHTML=`<div class="fwbig" style="color:${fin>=target?'inherit':'var(--red)'}">${fin.toFixed(1)}%</div><div class="s">${add.some(x=>x)?`If you run all ${add[0]} loads and ${add[1]} blocks${add[2]?' and '+add[2]+' contracts':''} with no rejections. That's ${(fin-now>=0?'+':'')}${(fin-now).toFixed(1)} from the preview. Anything Amazon tenders on top and you run only pushes it higher.`:'Type in what is still booked to see where you finish.'}</div>`;
+}
+$('fwUp').addEventListener('click',()=>$('upFile').click());
+document.addEventListener('input',fw);
+fw();
+$('upBox').hidden=false;
+function fillFrom(text){const found=parse(text).out,got=Object.keys(FIELDS).filter(id=>id in found);got.forEach(id=>{$(id).value=found[id]});calc();save();
+  if(!got.length)msg("Couldn't find scorecard numbers in that text. Make sure you copied the whole screenshot.",true);
+  else msg('Filled in '+got.length+' box'+(got.length>1?'es':'')+': '+got.map(id=>FIELDS[id]+' '+found[id]).join(', ')+'. Check them against your screenshot.');}
+$('pasteBtn').addEventListener('click',()=>{const t=$('pasteBox').value.trim();if(!t){msg('Paste the copied text in the box first.',true);return}fillFrom(t);$('pasteBox').value=''});
+$('pasteBox').addEventListener('paste',()=>setTimeout(()=>{const t=$('pasteBox').value.trim();if(t){fillFrom(t);$('pasteBox').value=''}},50));
+$('upBtn').addEventListener('click',()=>$('upFile').click());$('upBtn2').addEventListener('click',()=>$('upFile').click());
+$('upFile').addEventListener('change',async e=>{
+  const files=[...e.target.files].filter(f=>f.type.startsWith('image/'));e.target.value='';
+  if(!files.length)return;
+  $('thumbs').replaceChildren(...files.map(f=>{const i=document.createElement('img');i.src=URL.createObjectURL(f);i.alt='';return i}));
+  $('upBtn').disabled=true;$('ocrRaw').hidden=true;
+  try{
+    const w=await getWorker(),found={},raw=[],warn=new Set();let gotPv=false;
+    for(let i=0;i<files.length;i++){
+      msg('Reading photo '+(i+1)+' of '+files.length+'…');await new Promise(r=>setTimeout(r,60));
+      const {data}=await withTime(w.recognize(await prep(files[i])),60000,'read');
+      raw.push(data.text);const pr=parse(data.text);if(pr.preview){setPreview(pr.preview);gotPv=true}Object.assign(found,pr.out);pr.notes.forEach(t=>warn.add(t));
+    }
+    const got=Object.keys(FIELDS).filter(id=>id in found);
+    got.forEach(id=>{$(id).value=found[id]});
+    calc();save();
+    $('ocrTxt').textContent=raw.join('\n-----\n');$('ocrRaw').hidden=false;
+    if(!got.length&&gotPv){msg("That's the preview screen. Upload the regular scorecard and the Rejected tabs instead.",true);return}
+    if(!got.length)msg("Couldn't find scorecard numbers in that. Try a clearer screenshot, or type the numbers below.",true);
+    else msg('Filled in '+got.length+' box'+(got.length>1?'es':'')+'. Your score: '+$('overall').textContent+'.'+(warn.size?' Double-check the '+[...warn].map(t=>({l:'loads',b:'blocks',c:'contracts'})[t]).join(' and ')+' numbers — one was hard to read.':''));
+  }catch(err){
+    const st={step3a:'Step 2 (loading the reader engine) failed — weak signal.',step3b:'Step 2 (starting the engine) did not finish — this phone may block it.',step3c:'Step 2 (loading English into the engine) failed.',step1:'Step 1 (loading the reader) timed out — weak signal or blocked.',step2:'Step 1 (loading English) timed out — weak signal.',step3:'Step 3 (starting the reader) did not finish — this phone may block it.'}[err&&err.message];
+    if(st){ocrWorker=null;msg(st+' Tell Claude which step, or use the paste box below.',true);return}
+    msg(err&&err.message==='script'?"Couldn't load the text reader. Check your signal and try again, or type the numbers below.":"Couldn't read the photos. Try again, or type the numbers below.",true);
+  }finally{$('upBtn').disabled=false}
+});
+}
+</script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
