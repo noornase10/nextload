@@ -30,6 +30,25 @@ main{padding-bottom:110px}
 </style>
 </head>
 <body>
+<div id="lock" style="position:fixed;inset:0;z-index:99;background:#0e0e0e;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px">
+<form id="lockF" style="width:100%;max-width:380px;text-align:center">
+<div style="width:64px;height:64px;margin:0 auto 16px;background:#e4002b;display:grid;place-items:center;font:800 40px Archivo,system-ui,sans-serif">N</div>
+<div style="font:800 30px/1.1 Archivo,system-ui,sans-serif;margin-bottom:6px">NextLoad Score</div>
+<div style="color:#bbb;margin-bottom:20px">Enter your password</div>
+<input id="lockP" type="password" autocomplete="current-password" style="width:100%;font-size:20px;padding:14px;border:0;background:#222;color:#fff;margin-bottom:12px">
+<button style="width:100%;min-height:56px;background:#e4002b;color:#fff;border:0;font:800 20px Archivo,system-ui,sans-serif">Open</button>
+<div id="lockM" style="color:#ff6b81;min-height:1.5em;margin-top:12px"></div>
+<div style="color:#888;font-size:14px;margin-top:8px">No password? Message the seller to get one.</div>
+</form></div>
+<script>
+(function(){const PH='11c5556e05a57c3e66f696fb8ef1def289ca212620ec5d778295f529dfbd1499',K='nl-pass';
+const un=()=>document.getElementById('lock').remove();
+try{if(localStorage.getItem(K)===PH){un();return}}catch(e){}
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+document.getElementById('lockF').addEventListener('submit',async e=>{e.preventDefault();const v=document.getElementById('lockP').value.toLowerCase().replace(/\s+/g,'');
+if(await sha(v)===PH){try{localStorage.setItem(K,PH)}catch(e){}un()}else document.getElementById('lockM').textContent='Wrong password. Try again.'});
+})();
+</script>
 <main>
 <style>
 .brand{font-stretch:125%;font-weight:800;font-size:22px;padding:4px 0 10px;display:flex;align-items:center;gap:10px}
