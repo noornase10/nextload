@@ -17,14 +17,14 @@ h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
 input,button{font:inherit;color:inherit}
 main p.what{color:var(--ink);font-size:16px;margin:4px 0 12px;line-height:1.45}
 main p.what b{color:var(--red)}
-main{padding-bottom:110px}
+main{padding-bottom:150px}
 :root.night body{font-size:19px}
 :root.night .big{font-size:clamp(88px,26vw,140px)}
 :root.night .mini b{font-size:50px}
 :root.night .tabs button{font-size:16px}
 .off{display:none!important}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
-.tabs button{background:none;border:0;color:var(--bg);font-weight:700;font-size:14px;line-height:1.15;padding:10px 4px;min-height:60px;cursor:pointer}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--ink);padding:0 10px max(26px,env(safe-area-inset-bottom))}
+.tabs button{background:none;border:0;color:var(--bg);font-weight:700;font-size:14px;line-height:1.15;padding:10px 2px;min-height:84px;cursor:pointer;touch-action:manipulation}
 .tabs button[aria-current=page]{background:var(--red);color:#fff}
 .tabs button.tour{box-shadow:inset 0 0 0 4px #f5c331,0 -6px 18px #f5c331;background:#f5c331;color:#0e0e0e;animation:vpop .7s ease-out,vpulse 1s ease-in-out .7s infinite;position:relative;z-index:1}
 @keyframes vpop{0%{transform:scale(.8)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
