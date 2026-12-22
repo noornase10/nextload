@@ -384,9 +384,9 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-of
 .hclose{display:block;margin:0 0 10px auto!important;border:2px solid var(--ink);background:var(--field);min-height:48px;padding:0 16px;font-weight:800;font-size:17px;cursor:pointer}
 .vid{position:relative;margin:12px auto 0;max-width:420px;background:#0e0e0e;border:3px solid var(--ink);overflow:hidden;aspect-ratio:444/904;cursor:pointer;user-select:none;-webkit-user-select:none}
 .vid video{display:block;width:100%;height:100%;object-fit:contain;background:#0e0e0e}
-.vseek{display:flex;align-items:center;gap:12px;max-width:420px;margin:0 auto;background:#0e0e0e;color:#fff;padding:0 14px;min-height:60px}
+.vseek{cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;align-items:center;gap:12px;max-width:420px;margin:0 auto;background:#0e0e0e;color:#fff;padding:0 14px;min-height:60px}
 .vseek span{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.vseek input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;width:auto;height:60px;min-height:60px;margin:0;padding:0;border:0;background:transparent;cursor:pointer;touch-action:none}
+.vseek input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;width:auto;height:60px;min-height:60px;margin:0;padding:0;border:0;background:transparent;pointer-events:none}
 .vseek input::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#e4002b var(--p,0%),#6b6b6b var(--p,0%))}
 .vseek input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:#e4002b;border:3px solid #fff}
 .vseek input::-moz-range-track{height:10px;border-radius:5px;background:#6b6b6b}.vseek input::-moz-range-progress{height:10px;border-radius:5px;background:#e4002b}
@@ -409,6 +409,10 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-of
 @keyframes vpulse{50%{transform:scale(1.06)}}
 .vbig b{font-size:24px;font-weight:800;font-stretch:112%}
 .vbig small{font-size:15px;opacity:.85}
+/* paused part way: a small button in the corner, picture stays clear */
+.vbig.mini{inset:auto 10px 10px auto;background:none}
+.vbig.mini b,.vbig.mini small{display:none}
+.vbig.mini .vbigc{width:48px;height:48px;font-size:22px;padding-left:4px;box-shadow:0 0 0 3px #fff;animation:none}
 .vcap{min-height:120px;margin-top:12px}
 .vcap small{color:var(--red);font-weight:800;font-size:15px}
 .vcap p{margin:2px 0 0;font-size:19px;font-weight:700;line-height:1.35}
@@ -429,9 +433,11 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-of
   </div>
   <div class="vseek"><input type="range" id="vSeek" min="0" max="106.5" step="0.1" value="0" aria-label="Move the video forward or back"><span id="vTime">0:00 / 1:46</span></div>
   <div class="vcap" aria-live="polite"><small id="vNum"></small><p id="vText"></p></div>
+  <div hidden><!-- example boxes taken out Dec 21, on Noor's ask -->
   <h2 style="font-size:20px;margin-top:22px">The 4 photos to upload (examples)</h2>
   <p class="what">These are examples. Your numbers will be different. Tap one to jump to it in the video. Each Rejected photo must show the line that says <b>"… controllable rejections out of …"</b>. That line is what the app reads.</p>
   <div class="vfour" id="vFour"></div>
+  </div>
   <button type="button" class="upbtn" id="vUp">📷 Upload my 4 photos</button>
 </section>
 <style>
@@ -793,7 +799,7 @@ const vis=()=>!$('howBox').hidden,APP=44.8; // from here on the video shows this
 const idxAt=t=>{let k=0;C.forEach((c,i)=>{if(t>=c.t-.05)k=i});return k};
 function show(i){cur=i;$('vNum').textContent='Step '+(i+1)+' of '+C.length;$('vText').textContent=C[i].cap}
 const mm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-function overlay(){const p=!V.paused&&!V.ended,done=V.ended;$('vBig').hidden=p||drag;$('vBigL').textContent=done?'↺ Play again':started?'▶ Keep playing':'▶ Play'}
+function overlay(){const p=!V.paused&&!V.ended,done=V.ended;$('vBig').hidden=p||drag;$('vBig').classList.toggle('mini',started&&!done);$('vBigL').textContent=done?'↺ Play again':started?'▶ Keep playing':'▶ Play'}
 function tick(){const t=V.currentTime,d=V.duration||106.5;if(!drag)K.value=t;K.max=d;K.style.setProperty('--p',Math.min(100,K.value/d*100)+'%');$('vTime').textContent=mm(+K.value)+' / '+mm(d);document.querySelector('#vid .vex').hidden=t>=APP;const k=idxAt(t);if(k!==cur)show(k)}
 function start(at){started=true;V.muted=false;if(at!=null){V.currentTime=C[at].t+.01;show(at)}else if(V.ended)V.currentTime=0;const p=V.play();if(p&&p.catch)p.catch(()=>overlay())}
 function stop(){V.pause()}
@@ -802,6 +808,14 @@ const toggle=()=>V.paused||V.ended?start():stop();
 ['timeupdate','seeked'].forEach(e=>V.addEventListener(e,tick));
 $('vid').addEventListener('click',toggle);
 // drag the red bar: pauses while moving, carries on from the new spot
+// a finger anywhere on the black strip moves the bar (iPhone's own slider only moves by its small round dot)
+{const S=K.parentNode;let id=null;
+const at=x=>{const r=K.getBoundingClientRect();K.value=Math.min(1,Math.max(0,(x-r.left-14)/(r.width-28)))*K.max;K.dispatchEvent(new Event('input'))};
+const end=e=>{if(e.pointerId!==id)return;id=null;K.dispatchEvent(new Event('change'))};
+S.addEventListener('pointerdown',e=>{if(id!==null||e.button)return;id=e.pointerId;try{S.setPointerCapture(id)}catch(x){}at(e.clientX)});
+S.addEventListener('pointermove',e=>{if(e.pointerId===id)at(e.clientX)});
+S.addEventListener('pointerup',end);S.addEventListener('pointercancel',end);
+S.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});S.addEventListener('touchmove',e=>e.preventDefault(),{passive:false})}
 K.addEventListener('input',e=>{e.stopPropagation();if(!drag){drag=true;was=!V.paused&&!V.ended;V.pause()}started=true;V.currentTime=+K.value;tick();overlay()});
 K.addEventListener('change',e=>{e.stopPropagation();V.currentTime=+K.value;drag=false;if(was)start();was=false;tick();overlay()});
 $('vFour').addEventListener('click',e=>{const b=e.target.closest('[data-cue]');if(!b)return;start(+b.dataset.cue);$('vid').scrollIntoView({behavior:'smooth',block:'center'})});
